@@ -1,6 +1,6 @@
 # Theorem — v1 spec
 
-Theorem is a ranked 1v1 math racing site. Two players get the same five problems and solve them at their own pace. Speed and accuracy decide the winner, and the result moves both players' Glicko-2 ratings. Inspirations: MCSR Ranked (live races), chess.com (ratings, profiles), Codeforces (time-weighted scoring, A→E difficulty).
+Theorem is a ranked 1v1 math racing site. Two players get the same five kinds of problem and solve them at their own pace. Speed and accuracy decide the winner, and the result moves both players' Glicko-2 ratings. Inspirations: MCSR Ranked (live races), chess.com (ratings, profiles), Codeforces (time-weighted scoring, A→E difficulty).
 
 Audience: mostly high school students who like math or competitions. It is not mental arithmetic, and it is not university-level, except at the very top.
 
@@ -10,7 +10,7 @@ Project type: a personal portfolio project, open source under the MIT license.
 
 ## 1. Match
 
-- **Format:** live 1v1, 5 problems, the same problems for both players.
+- **Format:** live 1v1, 5 problems. Both players get the same templates, ratings and timers, but each gets their own numbers (seeds), so their answers differ.
 - **Pace:** each player moves through the problems independently. You never wait for your opponent between problems.
 - **Order:** easiest to hardest. Problem ratings target the players' average rating at offsets of −200, −100, 0, +100 and +200.
 - **Timer per problem:** grows with the problem's rating, from 60s (800 and below) to 180s (2200 and above). Worst case 15 min, typically 5–8 min.
@@ -84,6 +84,7 @@ skip:     0
 
 - Calculators are allowed.
 - Answers are checked on the server. The correct answer never reaches the client before the round ends.
+- Each player gets their own numbers for the same templates. Players move at their own pace, so a second account could otherwise skip ahead and pass on the exact problems, and their answers, before the main account's timers start. Passing on a problem now only reveals the method. Because of this, the results show whether the opponent was right on each problem, but not which option they picked.
 - The client reports time away from the tab for each problem (`visibilitychange`). If a player was away for more than 15 seconds and then answered correctly, the problem is flagged in the database.
 - **v1 records flags silently.** No admin page, no bans, no appeals yet. The ban and appeal system comes later, built on this data.
 

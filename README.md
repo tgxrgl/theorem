@@ -1,6 +1,6 @@
 # Theorem
 
-**Ranked 1v1 math races.** Two players get the same five problems. Fast, correct answers score the most, and the result moves both players' ratings.
+**Ranked 1v1 math races.** Two players get the same five kinds of problem. Fast, correct answers score the most, and the result moves both players' ratings.
 
 **[Play it live](https://theorem-jade.vercel.app)** · [How problems work](docs/problems.md) · [Design spec](docs/spec.md)
 

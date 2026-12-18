@@ -2,6 +2,7 @@ import { buildProblem } from "@/problems";
 import { PROBLEMS_PER_MATCH } from "./game";
 import type { MatchData, MatchState } from "./match";
 import { progress, sideAnswers } from "./rules";
+import { seedOf } from "./plan";
 import { mathToHtml, texToHtml } from "./tex";
 
 // Everything a player's browser gets about a match passes through here (spec §5: the correct answer
@@ -29,7 +30,7 @@ export type MatchView = {
       choice: number | null;
       points: number;
       elapsedMs: number;
-      theirs: { choice: number | null; correct: boolean | null; points: number } | null; // null: never got to it
+      theirs: { choice: number | null; correct: boolean | null; points: number } | null; // null: never got to it; choice null when their numbers differed
     }[];
   } | null;
 };
@@ -59,7 +60,7 @@ export function matchView(state: MatchState, now: number, username: string | nul
     result: null,
   };
   const render = (i: number) => {
-    const p = buildProblem(m.problems[i].templateId, m.problems[i].seed);
+    const p = buildProblem(m.problems[i].templateId, seedOf(m.problems[i], me.side));
     return { html: texToHtml(p.tex), options: p.options.map(mathToHtml), answerIndex: p.answerIndex };
   };
 
@@ -80,15 +81,17 @@ export function matchView(state: MatchState, now: number, username: string | nul
       theirScore: them.score!,
       ratingBefore: me.rating_before,
       ratingAfter: me.rating_after ?? me.rating_before,
-      rows: m.problems.map((_, i) => {
+      rows: m.problems.map((slot, i) => {
         const mine = yours.get(i);
+        // the opponent's option only means something on the same numbers, as in matches before own seeds
+        const sameNumbers = seedOf(slot, me.side) === seedOf(slot, them.side);
         const answer = theirs.get(i);
         return {
           ...render(i),
           choice: mine?.choice ?? null,
           points: mine?.points ?? 0,
           elapsedMs: mine?.elapsedMs ?? 0,
-          theirs: answer ? { choice: answer.choice, correct: answer.correct, points: answer.points } : null,
+          theirs: answer ? { choice: sameNumbers ? answer.choice : null, correct: answer.correct, points: answer.points } : null,
         };
       }),
     };

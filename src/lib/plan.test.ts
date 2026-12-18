@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildProblem, templates } from "@/problems";
 import { mulberry32 } from "@/problems/util";
-import { planMatch, type PoolEntry } from "./plan";
+import { planMatch, seedOf, type PoolEntry } from "./plan";
 
 const topics = ["algebra", "number_theory", "combinatorics", "probability"] as const;
 // 10 made-up templates per topic from 800 to 2150, answer always option 0
@@ -61,7 +61,7 @@ describe("planMatch", () => {
     for (let s = 1; s <= 50; s++) {
       const { problems, bot } = planMatch({ rating: 1000 }, null, real, new Set(), mulberry32(s));
       bot!.answers.forEach((b, i) => {
-        const { answerIndex } = buildProblem(problems[i].templateId, problems[i].seed);
+        const { answerIndex } = buildProblem(problems[i].templateId, seedOf(problems[i], 1));
         expect(b.choice === answerIndex).toBe(b.correct);
         expect(b.choice).toBeGreaterThanOrEqual(0);
         expect(b.choice).toBeLessThan(6);
@@ -69,6 +69,20 @@ describe("planMatch", () => {
         expect(b.elapsedMs).toBeLessThanOrEqual(0.9 * problems[i].timerMs + 1);
       });
     }
+  });
+
+  it("gives each side its own valid numbers for the same template, rating and timer", () => {
+    const real = templates.map((t) => ({ id: t.id, topic: t.topic, rating: t.rating }));
+    let differ = 0;
+    for (let s = 1; s <= 20; s++) {
+      const { problems } = planMatch({ rating: 1000 }, { rating: 1000 }, real, new Set(), mulberry32(s));
+      for (const p of problems) {
+        expect("seeds" in p && p.seeds).toHaveLength(2);
+        const [a, b] = [0, 1].map((side) => buildProblem(p.templateId, seedOf(p, side)));
+        if (a.tex !== b.tex) differ++;
+      }
+    }
+    expect(differ).toBeGreaterThan(90); // of 100: two seeds can rarely give the same problem text
   });
 
   it("is reproducible from the rng", () => {
