@@ -18,7 +18,8 @@ const { db, url, stop } = await start({
 });
 process.env.NEXT_PUBLIC_SUPABASE_URL = url;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
-const { advance, leave, loadMatch, record, tickQueue } = await import("@/lib/match");
+const { advance, leave, loadMatch, QUEUE_BOT_MS, record, tickQueue } = await import("@/lib/match");
+const waited = (share: number) => Math.round((share * QUEUE_BOT_MS) / 1000); // seconds into the bot wait
 const { history } = await import("@/lib/history");
 const { matchView } = await import("@/lib/view");
 afterAll(stop);
@@ -78,21 +79,21 @@ it("pairs two players and settles once both finish, zero-sum and once only", asy
   expect((await one("select count(*)::int as n from template_ratings")).n).toBe(new Set(end.m.problems.map((p) => p.templateId)).size);
 });
 
-it("only pairs within range: ±100 at first, ±300 at the end", async () => {
+it("only pairs within range: ±100 at first, widening to ±300 by the time a bot comes", async () => {
   await db.exec(`update profiles set rating = 1450 where id = '${B}'`);
   await join(A);
   await join(B);
   expect(await tickQueue(A)).toHaveProperty("waitedMs");
-  await db.exec(`update queue set joined_at = now() - interval '100 seconds' where player_id = '${A}'`);
+  await db.exec(`update queue set joined_at = now() - interval '${waited(0.85)} seconds' where player_id = '${A}'`); // ±270
   expect(await tickQueue(A)).toHaveProperty("matchId");
 });
 
-it("gives a bot after 2 minutes, not before, and ignores players who closed the queue page", async () => {
+it("gives a bot after the wait, not before, and ignores players who closed the queue page", async () => {
   await join(B);
   await db.exec("update queue set seen_at = now() - interval '1 minute'");
-  await join(A, 110);
+  await join(A, waited(0.9));
   expect(await tickQueue(A)).toHaveProperty("waitedMs");
-  await db.exec(`update queue set joined_at = now() - interval '121 seconds' where player_id = '${A}'`);
+  await db.exec(`update queue set joined_at = now() - interval '${waited(1) + 1} seconds' where player_id = '${A}'`);
   const m = (await loadMatch(await matchOf(A)))!;
   expect(m.sides[1].bot).toHaveLength(5);
   m.sides[1].bot!.forEach((b, i) => {
