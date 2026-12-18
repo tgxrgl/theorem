@@ -93,6 +93,12 @@ it("gives a bot after 2 minutes, not before, and ignores players who closed the 
   await db.exec(`update queue set joined_at = now() - interval '121 seconds' where player_id = '${A}'`);
   const m = (await loadMatch(await matchOf(A)))!;
   expect(m.sides[1].bot).toHaveLength(5);
+  m.sides[1].bot!.forEach((b, i) => {
+    const { answerIndex } = buildProblem(m.problems[i].templateId, m.problems[i].seed);
+    expect(b.choice).toBeGreaterThanOrEqual(0);
+    expect(b.choice).toBeLessThan(6);
+    expect(b.choice === answerIndex).toBe(b.correct);
+  });
   expect(m.sides[1].rating_before).toBeLessThanOrEqual(1200);
   // the match isn't settled until the bot is done too
   expect((await play(m.id, A, true)).m.status).toBe("active");

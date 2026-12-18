@@ -245,6 +245,7 @@ function Result({ result: r, opponent }: { result: NonNullable<MatchView["result
                 <Html html={o} />
                 {j === row.answerIndex && <span className="sr-only"> (correct answer)</span>}
                 {j === row.choice && <span className="sr-only"> (your answer)</span>}
+                {j === row.theirs?.choice && <span className="ml-2 text-xs font-bold text-muted">{opponent}</span>}
               </li>
             ))}
           </ul>
