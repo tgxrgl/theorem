@@ -1,6 +1,6 @@
 import { buildProblem, templates } from "@/problems";
-import { outcome as decide, points, PROBLEMS_PER_MATCH, rateMatch, rateProblem, START, TEMPLATE_RD, type Rating } from "./game";
 import { planMatch, type Slot } from "./plan";
+import { answerRow, leaving, nextStep, settlement } from "./rules";
 import { admin } from "./supabase";
 
 // Server-only: match rules on top of the database. Nothing here checks who is asking; the server actions do.
@@ -35,10 +35,6 @@ export type MatchData = {
 /** A match seen from one player's side. */
 export type MatchState = { m: MatchData; me: SideRow; them: SideRow };
 
-const REJOIN_MS = 30_000;
-const FREE_CANCELS_PER_DAY = 3;
-const AWAY_FLAG_MS = 15_000;
-const BOT_RD = 50;
 const QUEUE_BOT_MS = 120_000;
 const QUEUE_STALE_MS = 10_000;
 
@@ -135,54 +131,13 @@ export async function tickQueue(playerId: string): Promise<{ matchId: string } |
 
 // ---------- playing ----------
 
-/** One answer from either kind of side, a player's stored row or a bot's planned one. */
-export type SideAnswer = { idx: number; choice: number | null; correct: boolean | null; elapsedMs: number; points: number };
-
-/**
- * A side's answers so far, by problem order. A bot's answers count once their time has passed since the
- * match started; `now` defaults to the end of time, which gives all of them.
- */
-export function sideAnswers(m: MatchData, s: SideRow, now = Infinity): SideAnswer[] {
-  if (!s.bot) {
-    return m.answers
-      .filter((a) => a.side === s.side)
-      .sort((a, b) => a.idx - b.idx)
-      .map((a) => ({ idx: a.idx, choice: a.choice, correct: a.correct, elapsedMs: a.elapsed_ms, points: a.points }));
-  }
-  let left = now - Date.parse(m.started_at);
-  const done: SideAnswer[] = [];
-  for (const [idx, b] of s.bot.entries()) {
-    if ((left -= b.elapsedMs) < 0) break;
-    const { timerMs } = m.problems[idx];
-    done.push({ idx, choice: b.choice ?? null, correct: b.correct, elapsedMs: b.elapsedMs, points: points(b.correct, b.elapsedMs, timerMs) });
-  }
-  return done;
-}
-
-/** How many problems this side has finished by now. */
-export function progress(m: MatchData, s: SideRow, now = Date.now()): number {
-  if (!s.bot && !s.player_id) return PROBLEMS_PER_MATCH; // a deleted account can't hold up the other player
-  return s.bot ? sideAnswers(m, s, now).length : s.current;
-}
-
 /** Store one answer and move on. Double submits are harmless: only the first insert counts. */
 export async function record(m: MatchData, side: SideRow, choice: number | null, elapsedMs: number, awayMs: number) {
   const idx = side.current;
   const slot = m.problems[idx];
-  const c = elapsedMs > slot.timerMs ? null : choice;
-  const correct = c === null ? null : c === buildProblem(slot.templateId, slot.seed).answerIndex;
+  const row = answerRow(slot, buildProblem(slot.templateId, slot.seed).answerIndex, choice, elapsedMs, awayMs);
   const db = admin();
-  const { error } = await db.from("answers").insert({
-    match_id: m.id,
-    side: side.side,
-    idx,
-    choice: c,
-    correct,
-    elapsed_ms: Math.min(elapsedMs, slot.timerMs),
-    points: points(correct, elapsedMs, slot.timerMs),
-    away_ms: awayMs,
-    flagged: correct === true && awayMs > AWAY_FLAG_MS,
-  });
+  const { error } = await db.from("answers").insert({ match_id: m.id, side: side.side, idx, ...row });
   if (error && error.code !== "23505") throw new Error(error.message); // 23505: already recorded, just move on
   must(
     await db
@@ -196,46 +151,19 @@ export async function record(m: MatchData, side: SideRow, choice: number | null,
 
 async function settle(m: MatchData, forfeitSide: number | null) {
   const db = admin();
-  const ids = m.sides.flatMap((s) => s.player_id ?? []);
-  const [profiles, live] = await Promise.all([
-    db.from("profiles").select("id, rating, rd, vol").in("id", ids),
+  const [players, live] = await Promise.all([
+    db.from("profiles").select("id, rating, rd, vol").in("id", m.sides.flatMap((s) => s.player_id ?? [])),
     db.from("template_ratings").select("*").in("template_id", m.problems.map((p) => p.templateId)),
   ]);
-  const rows = must(profiles) ?? [];
   // each player has one active match at a time, so these ratings can't change under us
-  const ratings: Rating[] = m.sides.map(
-    (s) => rows.find((p) => p.id === s.player_id) ?? { rating: s.rating_before, rd: BOT_RD, vol: START.vol },
-  );
-  const totals = m.sides.map((s) =>
-    sideAnswers(m, s).reduce((t, a) => ({ score: t.score + a.points, timeMs: t.timeMs + a.elapsedMs }), { score: 0, timeMs: 0 }),
-  );
-  const first = forfeitSide === null ? decide(totals[0], totals[1]) : forfeitSide === 0 ? 0 : 1;
-  const vsBot = m.sides.some((s) => s.bot);
-
-  const sides = m.sides.map((s, i) => {
-    const result = i === 0 ? first : 1 - first;
-    const next = s.player_id ? rateMatch(ratings[i], ratings[1 - i], result, vsBot) : ratings[i];
-    return { side: s.side, player_id: s.player_id, score: totals[i].score, outcome: result, forfeit: forfeitSide === i, ...next };
-  });
-
-  const problemRatings = new Map<string, Rating>((must(live) ?? []).map((r) => [r.template_id, { rating: r.rating, rd: r.rd, vol: r.vol }]));
-  for (const a of m.answers) {
-    const slot = m.problems[a.idx];
-    const cur = problemRatings.get(slot.templateId) ?? { rating: slot.rating, rd: TEMPLATE_RD, vol: START.vol };
-    problemRatings.set(slot.templateId, rateProblem(cur, ratings[a.side], a.correct === true));
-  }
-  must(
-    await db.rpc("settle_match", {
-      p_match: m.id,
-      p_sides: sides,
-      p_templates: [...problemRatings].map(([template_id, r]) => ({ template_id, ...r })),
-    }),
-  );
+  const result = settlement(m, forfeitSide, must(players) ?? [], must(live) ?? []);
+  must(await db.rpc("settle_match", { p_match: m.id, p_sides: result.sides, p_templates: result.templates }));
 }
 
 /** A player quits or drops out: free cancel before their first answer (3 a day), otherwise a loss. */
 export async function leave(m: MatchData, side: SideRow) {
   const db = admin();
+  let cancelledToday = 0;
   if (!m.answers.some((a) => a.side === side.side)) {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
@@ -245,51 +173,46 @@ export async function leave(m: MatchData, side: SideRow) {
       .eq("cancelled_by", side.player_id)
       .gte("started_at", today.toISOString());
     if (error) throw new Error(error.message);
-    if ((count ?? 0) < FREE_CANCELS_PER_DAY) {
-      must(await db.rpc("cancel_match", { p_match: m.id, p_by: side.player_id }));
-      return;
-    }
+    cancelledToday = count ?? 0;
   }
-  await settle(m, side.side);
+  if (leaving(m, side, cancelledToday) === "cancel") must(await db.rpc("cancel_match", { p_match: m.id, p_by: side.player_id }));
+  else await settle(m, side.side);
 }
 
 /**
  * Bring a match up to date: there is no background job, so whoever looks at it next applies the rules
- * (drop-outs, timed-out problems, the final result). Null if the player isn't in this match.
- * `playing` is false when the player only passes by, e.g. on the home page: that doesn't start a problem or count as rejoining.
+ * (see nextStep). Null if the player isn't in this match.
  */
 export async function advance(id: string, playerId: string, playing = true): Promise<MatchState | null> {
   for (let guard = 0; ; guard++) {
     const m = await loadMatch(id);
     const me = m?.sides.find((s) => s.player_id === playerId);
     if (!m || !me) return null;
-    const them = m.sides[1 - me.side];
-    const done = { m, me, them };
-    if (m.status !== "active" || guard > 5) return done;
+    const state = { m, me, them: m.sides[1 - me.side] };
+    if (guard > 5) return state;
 
     const now = Date.now();
-    const unfinished = m.sides.filter((s) => s.player_id && s.current < PROBLEMS_PER_MATCH);
-    const dropped = unfinished
-      .filter((s) => now - Date.parse(s.last_seen) > REJOIN_MS)
-      .sort((a, b) => Date.parse(a.last_seen) - Date.parse(b.last_seen))[0];
-    if (dropped) {
-      await leave(m, dropped);
-      continue;
+    const step = nextStep(state, now, playing);
+    const mine = () => admin().from("match_players").update({ last_seen: iso(now) }).eq("match_id", id).eq("side", me.side);
+    switch (step.kind) {
+      case "none":
+        return state;
+      case "drop":
+        await leave(m, step.side);
+        break;
+      case "settle":
+        await settle(m, null);
+        break;
+      case "show":
+        must(await admin().from("match_players").update({ last_seen: iso(now), shown_at: iso(now) }).eq("match_id", id).eq("side", me.side).eq("current", me.current).is("shown_at", null));
+        break;
+      case "seen":
+        must(await mine());
+        return state;
+      case "timeout":
+        must(await mine());
+        await record(m, me, null, step.elapsedMs, 0);
+        break;
     }
-    if (m.sides.every((s) => progress(m, s) >= PROBLEMS_PER_MATCH)) {
-      await settle(m, null);
-      continue;
-    }
-    if (me.current >= PROBLEMS_PER_MATCH || !playing) return done;
-
-    const mine = () => admin().from("match_players").update({ last_seen: iso(now), ...(me.shown_at ? {} : { shown_at: iso(now) }) }).eq("match_id", id).eq("side", me.side);
-    if (!me.shown_at) {
-      must(await mine().eq("current", me.current).is("shown_at", null));
-      continue;
-    }
-    must(await mine());
-    const elapsed = now - Date.parse(me.shown_at);
-    if (elapsed <= m.problems[me.current].timerMs) return done;
-    await record(m, me, null, elapsed, 0);
   }
 }

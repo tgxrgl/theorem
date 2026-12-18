@@ -1,6 +1,7 @@
 import { buildProblem } from "@/problems";
 import { PROBLEMS_PER_MATCH } from "./game";
-import { progress, sideAnswers, type MatchData, type MatchState } from "./match";
+import type { MatchData, MatchState } from "./match";
+import { progress, sideAnswers } from "./rules";
 import { mathToHtml, texToHtml } from "./tex";
 
 // Everything a player's browser gets about a match passes through here (spec §5: the correct answer
