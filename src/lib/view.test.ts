@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildProblem } from "@/problems";
 import { answer, bot, iso, problems, state, T0 } from "./fixtures.test-util";
+import { texToHtml } from "./tex";
 import { matchView, opponentAccount } from "./view";
 
 describe("matchView during a match", () => {
@@ -52,6 +53,16 @@ describe("matchView once the match is done", () => {
     expect(r.rows[0]).toMatchObject({ choice: 1, theirs: { choice: 2 } });
     expect(r.rows[1].theirs).toEqual({ choice: null, correct: null, points: 0 });
     expect(r.rows[4]).toMatchObject({ choice: null, points: 0, theirs: null });
+  });
+
+  it("on their own numbers, shows the opponent's result but not which option they picked", () => {
+    const s = state("done", { current: 5, score: 9, outcome: 1 }, { current: 5, score: 9, outcome: 0 }, [answer(1, 0, 2)]);
+    s.m.problems = problems.map(({ templateId, rating, timerMs }, i) => ({ templateId, rating, timerMs, seeds: [100 + i, 900 + i] }));
+    const asB = matchView({ m: s.m, me: s.them, them: s.me }, T0, "alice");
+    const asA = matchView(s, T0, "bob");
+    expect(asB.result!.rows[0].html).toBe(texToHtml(buildProblem(problems[0].templateId, 900).tex));
+    expect(asA.result!.rows[0].html).toBe(texToHtml(buildProblem(problems[0].templateId, 100).tex));
+    expect(asA.result!.rows[0].theirs).toMatchObject({ choice: null, correct: s.m.answers[0].correct });
   });
 
   it("reveals the bot and scores its answers", () => {

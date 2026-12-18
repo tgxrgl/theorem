@@ -20,7 +20,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     return (
       <section className="card space-y-4 text-center">
         <h1 className="text-3xl font-extrabold">Ranked math, head to head</h1>
-        <p className="text-muted">Five problems. Same for both players. Faster right answers score more.</p>
+        <p className="text-muted">Five problems. The same kinds for both players. Faster right answers score more.</p>
         <Link href="/login" className="btn">
           Sign in to play
         </Link>

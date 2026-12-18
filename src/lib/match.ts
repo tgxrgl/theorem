@@ -1,5 +1,5 @@
 import { buildProblem, templates } from "@/problems";
-import { planMatch, type Slot } from "./plan";
+import { planMatch, seedOf, type Slot } from "./plan";
 import { answerRow, leaving, nextStep, settlement } from "./rules";
 import { admin } from "./supabase";
 
@@ -135,7 +135,7 @@ export async function tickQueue(playerId: string): Promise<{ matchId: string } |
 export async function record(m: MatchData, side: SideRow, choice: number | null, elapsedMs: number, awayMs: number) {
   const idx = side.current;
   const slot = m.problems[idx];
-  const row = answerRow(slot, buildProblem(slot.templateId, slot.seed).answerIndex, choice, elapsedMs, awayMs);
+  const row = answerRow(slot, buildProblem(slot.templateId, seedOf(slot, side.side)).answerIndex, choice, elapsedMs, awayMs);
   const db = admin();
   const { error } = await db.from("answers").insert({ match_id: m.id, side: side.side, idx, ...row });
   if (error && error.code !== "23505") throw new Error(error.message); // 23505: already recorded, just move on

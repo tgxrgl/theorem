@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { buildProblem } from "@/problems";
+import { seedOf } from "@/lib/plan";
 import { start } from "./fake-supabase.mjs";
 
 const OLD = "00000000-0000-0000-0000-0000000000aa";
@@ -42,7 +43,7 @@ async function play(id: string, player: string, right: boolean, problems = 5) {
   for (let i = 0; i < problems; i++) {
     const s = (await advance(id, player))!;
     const slot = s.m.problems[s.me.current];
-    const { answerIndex } = buildProblem(slot.templateId, slot.seed);
+    const { answerIndex } = buildProblem(slot.templateId, seedOf(slot, s.me.side));
     await record(s.m, s.me, right ? answerIndex : (answerIndex + 1) % 6, 1000, 0);
   }
   return (await advance(id, player))!;
@@ -95,7 +96,7 @@ it("gives a bot after 2 minutes, not before, and ignores players who closed the 
   const m = (await loadMatch(await matchOf(A)))!;
   expect(m.sides[1].bot).toHaveLength(5);
   m.sides[1].bot!.forEach((b, i) => {
-    const { answerIndex } = buildProblem(m.problems[i].templateId, m.problems[i].seed);
+    const { answerIndex } = buildProblem(m.problems[i].templateId, seedOf(m.problems[i], 1));
     expect(b.choice).toBeGreaterThanOrEqual(0);
     expect(b.choice).toBeLessThan(6);
     expect(b.choice === answerIndex).toBe(b.correct);
@@ -198,4 +199,12 @@ it("the view leaks no answers at any point of a real match, then shows them all"
   const v = matchView((await advance(id, A))!, Date.now(), "bob");
   expect(v.result!.rows.map((r) => r.choice === r.answerIndex)).toEqual([true, true, true, true, true]);
   expect(v.result!.rows.every((r) => r.theirs?.correct === false)).toBe(true);
+});
+
+it("each player gets their own numbers, scored against their own answer", async () => {
+  const id = await pair();
+  const m = (await loadMatch(id))!;
+  expect(m.problems.every((p) => "seeds" in p && p.seeds[0] !== p.seeds[1])).toBe(true);
+  const b = await play(id, B, true);
+  expect(b.m.answers.filter((a) => a.side === 1).map((a) => a.correct)).toEqual([true, true, true, true, true]);
 });

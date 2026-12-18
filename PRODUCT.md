@@ -10,7 +10,7 @@ web
 Mostly high school students who like math or math competitions. They play ranked 1v1 races alone, usually on a desktop browser, sometimes on a phone. Speed and accuracy both count, so the main job of the interface is to get out of the way while someone thinks under a timer.
 
 ## Product Purpose
-Theorem is a ranked 1v1 math racing site. Two players get the same five problems, from easiest to hardest, and solve them at their own pace. Faster right answers score more, and each result moves both players' Glicko-2 ratings. Success means close, fair races that make players want to queue again and track their rating over time.
+Theorem is a ranked 1v1 math racing site. Two players get the same five kinds of problem, from easiest to hardest, each with their own numbers, and solve them at their own pace. Faster right answers score more, and each result moves both players' Glicko-2 ratings. Success means close, fair races that make players want to queue again and track their rating over time.
 
 ## Positioning
 Live head-to-head races with chess-style ratings, for real competition math. It isn't mental arithmetic, and it isn't university-level math. Inspirations: MCSR Ranked (live races), chess.com (ratings, profiles) and Codeforces (time-weighted scoring, A→E difficulty).
