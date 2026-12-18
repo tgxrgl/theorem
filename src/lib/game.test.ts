@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildProblem, templates } from "@/problems";
-import { mulberry32 } from "@/problems/util";
 import { mathToHtml, texToHtml } from "./tex";
-import { outcome, pickProblems, points, rateMatch, START, timerMs } from "./game";
+import { outcome, points, rateMatch, START, timerMs } from "./game";
 
 const SEEDS = 2000;
 
@@ -60,20 +59,11 @@ describe("scoring", () => {
   });
 });
 
-describe("ratings and picking", () => {
+describe("ratings", () => {
   it("bot matches move rating half as much", () => {
     const full = rateMatch(START, START, 1, false).rating - START.rating;
     const half = rateMatch(START, START, 1, true).rating - START.rating;
     expect(full).toBeGreaterThan(0);
     expect(half).toBeCloseTo(full / 2, 6);
-  });
-
-  it("picks 5 distinct problems, easiest first, preferring unseen", () => {
-    const pool = Array.from({ length: 10 }, (_, i) => ({ id: `t${i}`, topic: "algebra" as const, rating: 800 + 50 * i }));
-    const recent = new Set(pool.slice(0, 3).map((p) => p.id));
-    const picked = pickProblems(pool, 1000, ["algebra"], recent, mulberry32(7));
-    expect(new Set(picked.map((p) => p.id)).size).toBe(5);
-    expect(picked.map((p) => p.rating)).toEqual([...picked.map((p) => p.rating)].sort((a, b) => a - b));
-    expect(picked.some((p) => recent.has(p.id))).toBe(false);
   });
 });

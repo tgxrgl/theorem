@@ -32,24 +32,27 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
         <h2 className="text-xl font-extrabold">Match history</h2>
         {!games.length && <p className="text-muted">No matches to show yet.</p>}
         {games.length > 0 && (
-          <div className="overflow-x-auto">
+          <div>
             <table className="w-full text-left tabular-nums">
               <thead className="text-sm text-muted">
+                {/* on phones the score and date go under the rating and opponent instead of taking their own columns */}
                 <tr>
-                  <th className="py-2 pr-4">Result</th>
-                  <th className="py-2 pr-4">Opponent</th>
-                  <th className="py-2 pr-4 text-right">Score</th>
-                  <th className="py-2 pr-4 text-right">Rating</th>
-                  <th className="py-2 text-right">Date</th>
+                  <th className="py-2 pr-3 sm:pr-4">Result</th>
+                  <th className="py-2 pr-3 sm:pr-4">Opponent</th>
+                  <th className="hidden py-2 pr-4 text-right sm:table-cell">Score</th>
+                  <th className="py-2 text-right sm:pr-4">Rating</th>
+                  <th className="hidden py-2 text-right sm:table-cell">Date</th>
                 </tr>
               </thead>
               <tbody>
                 {games.map((g) => {
                   const delta = Math.round(g.ratingAfter) - Math.round(g.ratingBefore);
                   const result = g.outcome === 1 ? "Win" : g.outcome === 0 ? "Loss" : "Draw";
+                  const score = `${g.score.toFixed(2)} – ${g.theirScore.toFixed(2)}`;
+                  const date = g.date.slice(0, 10);
                   return (
                     <tr key={g.id} className="border-t border-sage/30">
-                      <td className="py-2 pr-4 font-bold">
+                      <td className="py-2 pr-3 align-top font-bold sm:pr-4 sm:align-middle">
                         {isOwner ? (
                           <Link href={`/match/${g.id}`} className="underline decoration-sage underline-offset-4">
                             {result}
@@ -58,7 +61,7 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                           result
                         )}
                       </td>
-                      <td className="py-2 pr-4">
+                      <td className="py-2 pr-3 align-top [overflow-wrap:anywhere] sm:pr-4 sm:align-middle">
                         {g.opponentAccount ? (
                           <Link href={`/u/${g.opponent}`} className="hover:underline">
                             {g.opponent}
@@ -66,15 +69,15 @@ export default async function Profile({ params }: PageProps<"/u/[username]">) {
                         ) : (
                           g.opponent
                         )}
+                        <span className="block text-sm text-muted sm:hidden">{date}</span>
                       </td>
-                      <td className="py-2 pr-4 text-right whitespace-nowrap">
-                        {g.score.toFixed(2)} – {g.theirScore.toFixed(2)}
-                      </td>
-                      <td className="py-2 pr-4 text-right whitespace-nowrap">
+                      <td className="hidden py-2 pr-4 text-right whitespace-nowrap sm:table-cell">{score}</td>
+                      <td className="py-2 text-right align-top whitespace-nowrap sm:pr-4 sm:align-middle">
                         {Math.round(g.ratingAfter)} ({delta >= 0 ? "+" : ""}
                         {delta})
+                        <span className="block text-sm text-muted sm:hidden">{score}</span>
                       </td>
-                      <td className="py-2 text-right whitespace-nowrap">{g.date.slice(0, 10)}</td>
+                      <td className="hidden py-2 text-right whitespace-nowrap sm:table-cell">{date}</td>
                     </tr>
                   );
                 })}

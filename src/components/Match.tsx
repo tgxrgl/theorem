@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { getMatch, joinQueue, leaveMatch, submitAnswer, type MatchView } from "@/app/actions";
+import { getMatch, joinQueue, leaveMatch, submitAnswer } from "@/app/actions";
+import type { MatchView } from "@/lib/view";
 
 const Html = ({ html, className }: { html: string; className?: string }) => (
   <span className={className} dangerouslySetInnerHTML={{ __html: html }} />

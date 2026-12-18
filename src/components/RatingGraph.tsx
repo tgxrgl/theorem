@@ -1,12 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-const W = 600, H = 180, LEFT = 44, RIGHT = 12, TOP = 12, BOTTOM = 12;
+const H = 180, LEFT = 44, RIGHT = 12, TOP = 12, BOTTOM = 12;
 
 /** Rating after each game, oldest first; the first point is the rating before the first game shown. */
 export function RatingGraph({ ratings }: { ratings: number[] }) {
   const [at, setAt] = useState(ratings.length - 1);
+  // one viewBox unit per CSS pixel, so labels keep their real size on a narrow phone instead of shrinking with the graph
+  const svg = useRef<SVGSVGElement>(null);
+  const [W, setW] = useState(600);
+  useLayoutEffect(() => {
+    const el = svg.current!;
+    const ro = new ResizeObserver(() => setW(el.clientWidth || 600));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const lo = Math.floor((Math.min(...ratings) - 10) / 50) * 50;
   const hi = Math.ceil((Math.max(...ratings) + 10) / 50) * 50;
   const x = (i: number) => LEFT + (i / (ratings.length - 1)) * (W - LEFT - RIGHT);
@@ -15,14 +24,15 @@ export function RatingGraph({ ratings }: { ratings: number[] }) {
 
   return (
     <figure>
-      <figcaption className="flex justify-between text-sm text-muted">
+      <figcaption className="flex justify-between gap-3 text-sm text-muted">
         <span>Rating over the last {ratings.length === 2 ? "game" : `${ratings.length - 1} games`}</span>
-        <span className="tabular-nums">
+        <span className="whitespace-nowrap tabular-nums">
           <strong className="text-ink">{Math.round(ratings[at])}</strong>{" "}
           {back === 0 ? "now" : `${back} ${back === 1 ? "game" : "games"} ago`}
         </span>
       </figcaption>
       <svg
+        ref={svg}
         viewBox={`0 0 ${W} ${H}`}
         className="w-full touch-pan-y"
         role="img"
