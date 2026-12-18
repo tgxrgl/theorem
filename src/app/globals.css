@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* Provisional palette (docs/spec.md §8): tune here, nowhere else. */
+@theme {
+  --color-bg: #f4faf6;
+  --color-card: #ffffff;
+  --color-sage: #a8c3a0;
+  --color-leaf: #3f7d4e;
+  --color-leaf-dark: #2f613b;
+  --color-ink: #1f2e25;
+  --color-muted: #5b6e62;
+  --color-coral: #f08a7e;
+  --color-coral-dark: #b4443a; /* text-safe on white (WCAG AA) */
+  --font-sans: var(--font-nunito);
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+@layer components {
+  .card {
+    @apply rounded-3xl border border-sage/40 bg-card p-6 shadow-sm;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center rounded-full bg-leaf px-6 py-3 font-bold text-white transition hover:bg-leaf-dark disabled:opacity-50;
+  }
+  .btn-quiet {
+    @apply inline-flex items-center justify-center rounded-full px-4 py-2 font-semibold text-leaf-dark transition hover:bg-sage/25;
+  }
+  .field {
+    @apply w-full rounded-2xl border border-sage bg-white px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-leaf;
+  }
+}

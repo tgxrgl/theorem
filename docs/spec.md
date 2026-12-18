@@ -78,7 +78,7 @@ skip:     0
 | Probability | 1800 | 5 |
 | Geometry | 1800 | after v1 (needs diagrams) |
 
-- **Open source vs answer leaks:** public templates would reveal their answer formulas, so the template pool stays in a private repo or in Supabase. The public repo ships 2–3 sample templates plus a write-up of how problems are built and selected, for curious devs and top players.
+- **Open source vs answer leaks:** public templates would reveal their answer formulas, so the template pool stays out of the public repo: git ignores `src/problems/pool/`. The public repo ships 3 sample templates plus [a write-up](problems.md) of how problems are built and selected, for curious devs and top players.
 
 ## 5. Anti-cheat (v1)
 
@@ -92,7 +92,7 @@ skip:     0
 - An account is required (Supabase sign-in: Google or email). There is no guest play.
 - **Usernames:** unique, 3–20 characters (letters, digits, underscore), and fixed in v1.
 - **Anonymous mode:** opponents see "Anonymous" instead of your name and rating. Your progress is still shown to them if they've enabled it. Because real players can be anonymous, an "Anonymous" opponent doesn't give the bot away.
-- **The leaderboard and profiles always show your real username and rating.** On profiles, matches against an anonymous player show the opponent as "Anonymous".
+- **The leaderboard and profiles always show your real username and rating.** On profiles, matches against an anonymous player show the opponent as "Anonymous", and matches you played anonymously are visible only to you (otherwise comparing two profiles would reveal you).
 
 ## 7. v1 pages
 
@@ -126,7 +126,7 @@ Starting tokens, to be tuned on screen:
 ## 9. Stack
 
 - Next.js and TypeScript, hosted on the Vercel free tier.
-- Supabase free tier: Postgres, Auth, Realtime (live match updates; not Socket.IO, because Vercel can't host a persistent socket server), and database functions for answer checking and scoring.
+- Supabase free tier: Auth and the database. Pages poll the server every 2–3 seconds for live updates; Supabase Realtime can replace that if polling ever gets too slow or costly. Answers are checked and scored in Next.js server actions using Supabase's secret key, so the tables with matches and answers are unreadable from the browser.
 - KaTeX for the math.
 
 ## 10. Build order
