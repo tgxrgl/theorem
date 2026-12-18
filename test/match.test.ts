@@ -19,6 +19,7 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = url;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY = "test";
 const { advance, leave, loadMatch, record, tickQueue } = await import("@/lib/match");
 const { history } = await import("@/lib/history");
+const { matchView } = await import("@/lib/view");
 afterAll(stop);
 
 const one = async (q: string) => (await db.query<Record<string, never>>(q)).rows[0] as Record<string, unknown>;
@@ -184,4 +185,17 @@ it("a player taken by the opponent's tick learns of the match, not that they lef
   const id = await pair(); // B's queue row was deleted by A's tick; B's next tick must still find the match
   await db.exec(`delete from queue`);
   expect(await tickQueue(B)).toEqual({ matchId: id });
+});
+
+it("the view leaks no answers at any point of a real match, then shows them all", async () => {
+  const id = await pair();
+  const leaks = /answerIndex|choice|correct|points|score/;
+  for (let i = 0; i < 5; i++) {
+    for (const p of [A, B]) expect(JSON.stringify(matchView((await advance(id, p))!, Date.now(), null))).not.toMatch(leaks);
+    await play(id, A, true, 1);
+    await play(id, B, false, 1);
+  }
+  const v = matchView((await advance(id, A))!, Date.now(), "bob");
+  expect(v.result!.rows.map((r) => r.choice === r.answerIndex)).toEqual([true, true, true, true, true]);
+  expect(v.result!.rows.every((r) => r.theirs?.correct === false)).toBe(true);
 });

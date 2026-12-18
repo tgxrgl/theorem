@@ -32,6 +32,9 @@ export type MatchData = {
   answers: AnswerRow[];
 };
 
+/** A match seen from one player's side. */
+export type MatchState = { m: MatchData; me: SideRow; them: SideRow };
+
 const REJOIN_MS = 30_000;
 const FREE_CANCELS_PER_DAY = 3;
 const AWAY_FLAG_MS = 15_000;
@@ -135,9 +138,9 @@ export async function tickQueue(playerId: string): Promise<{ matchId: string } |
 const botTotalMs = (s: SideRow) => s.bot!.reduce((t, b) => t + b.elapsedMs, 0);
 
 /** How many problems this side has finished by now. */
-export function progress(m: MatchData, s: SideRow): number {
+export function progress(m: MatchData, s: SideRow, now = Date.now()): number {
   if (!s.bot) return s.player_id ? s.current : PROBLEMS_PER_MATCH; // a deleted account can't hold up the other player
-  let left = Date.now() - Date.parse(m.started_at);
+  let left = now - Date.parse(m.started_at);
   let n = 0;
   while (n < s.bot.length && (left -= s.bot[n].elapsedMs) >= 0) n++;
   return n;
@@ -240,7 +243,7 @@ export async function leave(m: MatchData, side: SideRow) {
  * (drop-outs, timed-out problems, the final result). Null if the player isn't in this match.
  * `playing` is false when the player only passes by, e.g. on the home page: that doesn't start a problem or count as rejoining.
  */
-export async function advance(id: string, playerId: string, playing = true): Promise<{ m: MatchData; me: SideRow; them: SideRow } | null> {
+export async function advance(id: string, playerId: string, playing = true): Promise<MatchState | null> {
   for (let guard = 0; ; guard++) {
     const m = await loadMatch(id);
     const me = m?.sides.find((s) => s.player_id === playerId);
