@@ -1,0 +1,5 @@
+# With this file present the Vercel CLI should not apply .gitignore, so the private problem pool is uploaded with the site.
+.env*
+.agents
+.claude
+test
