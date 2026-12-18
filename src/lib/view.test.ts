@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildProblem } from "@/problems";
 import { timerMs } from "./game";
-import type { AnswerRow, MatchData, MatchState, SideRow } from "./match";
+import { progress, sideAnswers, type AnswerRow, type MatchData, type MatchState, type SideRow } from "./match";
 import { matchView, opponentAccount } from "./view";
 
 const T0 = Date.parse("2026-12-18T12:00:00Z");
@@ -86,5 +86,36 @@ describe("matchView once the match is done", () => {
   it("a cancelled match shows nothing", () => {
     const v = matchView(state("cancelled", { shown_at: iso(T0) }, {}), T0, "bob");
     expect([v.problem, v.result]).toEqual([null, null]);
+  });
+});
+
+describe("sideAnswers", () => {
+  it("gives a player's stored answers in problem order", () => {
+    const s = state("active", { current: 2 }, {}, [answer(0, 1, null), answer(1, 0, 4), answer(0, 0, 3)]);
+    expect(sideAnswers(s.m, s.me).map((a) => [a.idx, a.choice, a.elapsedMs])).toEqual([[0, 3, 5000], [1, null, 5000]]);
+  });
+
+  it("gives a bot's answers as their time passes, scored like a player's, and all of them by default", () => {
+    const s = state("active", {}, { player_id: null, bot });
+    expect(sideAnswers(s.m, s.them, T0 + 39_999)).toHaveLength(1);
+    expect(sideAnswers(s.m, s.them, T0 + 40_000)).toHaveLength(2);
+    const all = sideAnswers(s.m, s.them);
+    expect(all.map((a) => a.idx)).toEqual([0, 1, 2, 3, 4]);
+    expect(all[0]).toMatchObject({ idx: 0, choice: bot[0].choice, correct: true, elapsedMs: 20_000 });
+    expect(all[0].points).toBeCloseTo(5 * (2 - 20_000 / problems[0].timerMs), 2);
+    expect(all[1].points).toBeCloseTo(-1 * (2 - 20_000 / problems[1].timerMs), 2);
+  });
+
+  it("an old bot answer with no stored choice reads as none", () => {
+    const s = state("done", {}, { player_id: null, bot: [{ correct: true, elapsedMs: 1000 }] });
+    expect(sideAnswers(s.m, s.them)[0].choice).toBeNull();
+  });
+
+  it("progress: a player's current problem, a bot's answers so far, a deleted account done", () => {
+    const s = state("active", { current: 3 }, { player_id: null, bot });
+    expect(progress(s.m, s.me, T0)).toBe(3);
+    expect(progress(s.m, s.them, T0 + 61_000)).toBe(3);
+    const gone = state("active", {}, { player_id: null });
+    expect(progress(gone.m, gone.them, T0)).toBe(5);
   });
 });

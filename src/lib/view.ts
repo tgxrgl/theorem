@@ -1,6 +1,6 @@
 import { buildProblem } from "@/problems";
-import { points, PROBLEMS_PER_MATCH } from "./game";
-import { progress, type MatchData, type MatchState } from "./match";
+import { PROBLEMS_PER_MATCH } from "./game";
+import { progress, sideAnswers, type MatchData, type MatchState } from "./match";
 import { mathToHtml, texToHtml } from "./tex";
 
 // Everything a player's browser gets about a match passes through here (spec §5: the correct answer
@@ -69,6 +69,7 @@ export function matchView(state: MatchState, now: number, username: string | nul
     view.problem = { idx: me.current, html, options, timerMs, remainingMs };
   }
   if (done) {
+    const [yours, theirs] = [me, them].map((s) => new Map(sideAnswers(m, s).map((a) => [a.idx, a])));
     view.result = {
       outcome: me.outcome!,
       youLeft: me.forfeit,
@@ -78,20 +79,15 @@ export function matchView(state: MatchState, now: number, username: string | nul
       theirScore: them.score!,
       ratingBefore: me.rating_before,
       ratingAfter: me.rating_after ?? me.rating_before,
-      rows: m.problems.map((slot, i) => {
-        const mine = m.answers.find((a) => a.side === me.side && a.idx === i);
-        const answer = m.answers.find((a) => a.side === them.side && a.idx === i);
-        const bot = them.bot?.[i];
+      rows: m.problems.map((_, i) => {
+        const mine = yours.get(i);
+        const answer = theirs.get(i);
         return {
           ...render(i),
           choice: mine?.choice ?? null,
           points: mine?.points ?? 0,
-          elapsedMs: mine?.elapsed_ms ?? 0,
-          theirs: bot
-            ? { choice: bot.choice ?? null, correct: bot.correct, points: points(bot.correct, bot.elapsedMs, slot.timerMs) }
-            : answer
-              ? { choice: answer.choice, correct: answer.correct, points: answer.points }
-              : null,
+          elapsedMs: mine?.elapsedMs ?? 0,
+          theirs: answer ? { choice: answer.choice, correct: answer.correct, points: answer.points } : null,
         };
       }),
     };

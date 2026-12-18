@@ -135,15 +135,34 @@ export async function tickQueue(playerId: string): Promise<{ matchId: string } |
 
 // ---------- playing ----------
 
-const botTotalMs = (s: SideRow) => s.bot!.reduce((t, b) => t + b.elapsedMs, 0);
+/** One answer from either kind of side, a player's stored row or a bot's planned one. */
+export type SideAnswer = { idx: number; choice: number | null; correct: boolean | null; elapsedMs: number; points: number };
+
+/**
+ * A side's answers so far, by problem order. A bot's answers count once their time has passed since the
+ * match started; `now` defaults to the end of time, which gives all of them.
+ */
+export function sideAnswers(m: MatchData, s: SideRow, now = Infinity): SideAnswer[] {
+  if (!s.bot) {
+    return m.answers
+      .filter((a) => a.side === s.side)
+      .sort((a, b) => a.idx - b.idx)
+      .map((a) => ({ idx: a.idx, choice: a.choice, correct: a.correct, elapsedMs: a.elapsed_ms, points: a.points }));
+  }
+  let left = now - Date.parse(m.started_at);
+  const done: SideAnswer[] = [];
+  for (const [idx, b] of s.bot.entries()) {
+    if ((left -= b.elapsedMs) < 0) break;
+    const { timerMs } = m.problems[idx];
+    done.push({ idx, choice: b.choice ?? null, correct: b.correct, elapsedMs: b.elapsedMs, points: points(b.correct, b.elapsedMs, timerMs) });
+  }
+  return done;
+}
 
 /** How many problems this side has finished by now. */
 export function progress(m: MatchData, s: SideRow, now = Date.now()): number {
-  if (!s.bot) return s.player_id ? s.current : PROBLEMS_PER_MATCH; // a deleted account can't hold up the other player
-  let left = now - Date.parse(m.started_at);
-  let n = 0;
-  while (n < s.bot.length && (left -= s.bot[n].elapsedMs) >= 0) n++;
-  return n;
+  if (!s.bot && !s.player_id) return PROBLEMS_PER_MATCH; // a deleted account can't hold up the other player
+  return s.bot ? sideAnswers(m, s, now).length : s.current;
 }
 
 /** Store one answer and move on. Double submits are harmless: only the first insert counts. */
@@ -188,11 +207,7 @@ async function settle(m: MatchData, forfeitSide: number | null) {
     (s) => rows.find((p) => p.id === s.player_id) ?? { rating: s.rating_before, rd: BOT_RD, vol: START.vol },
   );
   const totals = m.sides.map((s) =>
-    s.bot
-      ? { score: s.bot.reduce((t, b, i) => t + points(b.correct, b.elapsedMs, m.problems[i].timerMs), 0), timeMs: botTotalMs(s) }
-      : m.answers
-          .filter((a) => a.side === s.side)
-          .reduce((t, a) => ({ score: t.score + a.points, timeMs: t.timeMs + a.elapsed_ms }), { score: 0, timeMs: 0 }),
+    sideAnswers(m, s).reduce((t, a) => ({ score: t.score + a.points, timeMs: t.timeMs + a.elapsedMs }), { score: 0, timeMs: 0 }),
   );
   const first = forfeitSide === null ? decide(totals[0], totals[1]) : forfeitSide === 0 ? 0 : 1;
   const vsBot = m.sides.some((s) => s.bot);
