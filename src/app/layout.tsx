@@ -24,6 +24,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </Link>
         </header>
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-12">{children}</main>
+        <footer className="mx-auto w-full max-w-3xl px-4 pb-6 text-center text-sm">
+          <Link href="/privacy" className="text-muted hover:underline">
+            Privacy policy
+          </Link>
+        </footer>
       </body>
     </html>
   );
