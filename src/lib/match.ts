@@ -1,23 +1,10 @@
 import { buildProblem, templates } from "@/problems";
-import {
-  outcome as decide,
-  pickProblems,
-  points,
-  PROBLEMS_PER_MATCH,
-  rateMatch,
-  rateProblem,
-  simulateBot,
-  START,
-  TEMPLATE_RD,
-  timerMs,
-  matchTopics,
-  type Rating,
-} from "./game";
+import { outcome as decide, points, PROBLEMS_PER_MATCH, rateMatch, rateProblem, START, TEMPLATE_RD, type Rating } from "./game";
+import { planMatch, type Slot } from "./plan";
 import { admin } from "./supabase";
 
 // Server-only: match rules on top of the database. Nothing here checks who is asking; the server actions do.
 
-export type Slot = { templateId: string; seed: number; rating: number; timerMs: number };
 export type SideRow = {
   match_id: string;
   side: number;
@@ -88,7 +75,6 @@ async function recentTemplates(playerId: string) {
 
 async function createMatch(me: { id: string; rating: number }, opponent: { id: string; rating: number } | null): Promise<string | null> {
   const db = admin();
-  const other = opponent?.rating ?? me.rating - Math.random() * 100; // the bot is at or a bit below your level
   const [live, ...recent] = await Promise.all([
     db.from("template_ratings").select("template_id, rating"),
     recentTemplates(me.id),
@@ -96,30 +82,15 @@ async function createMatch(me: { id: string; rating: number }, opponent: { id: s
   ]);
   const liveRating = new Map((must(live) ?? []).map((r) => [r.template_id, r.rating as number]));
   const pool = templates.map((t) => ({ id: t.id, topic: t.topic, rating: liveRating.get(t.id) ?? t.rating }));
-  const topics = matchTopics(me.rating, opponent?.rating ?? null);
-
-  const problems: Slot[] = pickProblems(pool, (me.rating + other) / 2, topics, new Set(recent.flat()), Math.random).map((p) => {
-    for (;;) {
-      const seed = Math.floor(Math.random() * 2 ** 31);
-      try {
-        buildProblem(p.id, seed); // rare seeds give duplicate fraction options: draw again
-        return { templateId: p.id, seed, rating: p.rating, timerMs: timerMs(p.rating) };
-      } catch {}
-    }
-  });
-
-  const bot = simulateBot(other, problems, Math.random).map((b, i) => {
-    const { answerIndex } = buildProblem(problems[i].templateId, problems[i].seed);
-    return { ...b, choice: b.correct ? answerIndex : (answerIndex + 1 + Math.floor(Math.random() * 5)) % 6 };
-  });
+  const { problems, bot } = planMatch(me, opponent, pool, new Set(recent.flat()), Math.random);
 
   return must(
     await db.rpc("start_match", {
       p_me: me.id,
       p_opponent: opponent?.id ?? null,
       p_problems: problems,
-      p_bot_rating: opponent ? null : other,
-      p_bot: opponent ? null : bot,
+      p_bot_rating: bot?.rating ?? null,
+      p_bot: bot?.answers ?? null,
     }),
   );
 }

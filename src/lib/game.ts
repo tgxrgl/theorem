@@ -1,5 +1,4 @@
 import { Glicko2 } from "glicko2";
-import type { Rng, Template } from "@/problems";
 
 export const START = { rating: 1200, rd: 350, vol: 0.06 };
 /** Hand-set template ratings are decent guesses: at 350 a single answer moved them by up to 200. */
@@ -28,48 +27,6 @@ export function outcome(a: Side, b: Side): 0 | 0.5 | 1 {
   if (round2(a.score) !== round2(b.score)) return a.score > b.score ? 1 : 0;
   if (a.timeMs !== b.timeMs) return a.timeMs < b.timeMs ? 1 : 0;
   return 0.5;
-}
-
-export function unlockedTopics(rating: number): Template["topic"][] {
-  const t: Template["topic"][] = ["algebra"];
-  if (rating >= 1200) t.push("number_theory");
-  if (rating >= 1500) t.push("combinatorics");
-  if (rating >= 1800) t.push("probability");
-  return t;
-}
-
-/** Topics both players have unlocked (spec §3). A bot has no unlocks of its own, so it never narrows them. */
-export const matchTopics = (rating: number, opponentRating: number | null) =>
-  unlockedTopics(opponentRating === null ? rating : Math.min(rating, opponentRating));
-
-type PoolEntry = { id: string; topic: Template["topic"]; rating: number };
-
-/** Easiest to hardest around the average rating, avoiding recently seen templates while the pool allows it. */
-export function pickProblems(pool: PoolEntry[], avg: number, topics: Template["topic"][], recent: Set<string>, rng: Rng) {
-  const picked: PoolEntry[] = [];
-  for (const offset of [-200, -100, 0, 100, 200]) {
-    const unlocked = pool.filter((p) => topics.includes(p.topic));
-    const unused = unlocked.filter((p) => !picked.includes(p));
-    const open = unused.length ? unused : unlocked; // only repeats without the private pool
-    const fresh = open.filter((p) => !recent.has(p.id));
-    const from = fresh.length ? fresh : open;
-    // nearest few by rating, random among them so the same rating doesn't always give the same template
-    const near = [...from].sort((a, b) => Math.abs(a.rating - avg - offset) - Math.abs(b.rating - avg - offset)).slice(0, 3);
-    picked.push(near[Math.floor(rng() * near.length)]);
-  }
-  return picked.sort((a, b) => a.rating - b.rating);
-}
-
-/** Elo/Glicko expected score of a player against a problem: the bot's chance to get it right. */
-export const expected = (player: number, problem: number) => 1 / (1 + 10 ** ((problem - player) / 400));
-
-export function simulateBot(botRating: number, problems: { rating: number; timerMs: number }[], rng: Rng) {
-  return problems.map((p) => {
-    const correct = rng() < expected(botRating, p.rating);
-    // harder (relative to the bot) → slower; 25%–90% of the timer with some noise
-    const frac = clamp(0.25 + 0.4 * (1 - expected(botRating, p.rating)) + (rng() - 0.5) * 0.3, 0.25, 0.9);
-    return { correct, elapsedMs: Math.round(frac * p.timerMs) };
-  });
 }
 
 export type Rating = { rating: number; rd: number; vol: number };
