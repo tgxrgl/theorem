@@ -171,3 +171,17 @@ it("anonymous matches don't give the player away on either profile", async () =>
   expect(await history(A, false)).toEqual([]);
   expect((await history(A, true))[0].opponent).toBe("bob");
 });
+
+it("coming back to a queue left long ago starts over instead of giving an instant bot", async () => {
+  await join(A, 600);
+  await db.exec(`update queue set seen_at = now() - interval '5 minutes'`);
+  expect(await tickQueue(A)).toBeNull();
+  expect(await one("select count(*)::int as n from queue")).toEqual({ n: 0 });
+  expect(await one("select count(*)::int as n from matches")).toEqual({ n: 0 });
+});
+
+it("a player taken by the opponent's tick learns of the match, not that they left the queue", async () => {
+  const id = await pair(); // B's queue row was deleted by A's tick; B's next tick must still find the match
+  await db.exec(`delete from queue`);
+  expect(await tickQueue(B)).toEqual({ matchId: id });
+});

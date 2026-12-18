@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildProblem, templates } from "@/problems";
 import { mulberry32 } from "@/problems/util";
 import { mathToHtml, texToHtml } from "./tex";
-import { outcome, pickProblems, points, rateMatch, START, timerMs } from "./game";
+import { matchTopics, outcome, pickProblems, points, rateMatch, START, timerMs } from "./game";
 
 const SEEDS = 2000;
 
@@ -66,6 +66,12 @@ describe("ratings and picking", () => {
     const half = rateMatch(START, START, 1, true).rating - START.rating;
     expect(full).toBeGreaterThan(0);
     expect(half).toBeCloseTo(full / 2, 6);
+  });
+
+  it("uses topics both players unlocked, but a bot just below you doesn't take yours away", () => {
+    expect(matchTopics(1500, 1250)).toEqual(["algebra", "number_theory"]);
+    expect(matchTopics(1200, null)).toEqual(["algebra", "number_theory"]);
+    expect(matchTopics(1820, null)).toContain("probability");
   });
 
   it("picks 5 distinct problems, easiest first, preferring unseen", () => {

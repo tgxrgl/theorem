@@ -38,6 +38,10 @@ export function unlockedTopics(rating: number): Template["topic"][] {
   return t;
 }
 
+/** Topics both players have unlocked (spec §3). A bot has no unlocks of its own, so it never narrows them. */
+export const matchTopics = (rating: number, opponentRating: number | null) =>
+  unlockedTopics(opponentRating === null ? rating : Math.min(rating, opponentRating));
+
 type PoolEntry = { id: string; topic: Template["topic"]; rating: number };
 
 /** Easiest to hardest around the average rating, avoiding recently seen templates while the pool allows it. */

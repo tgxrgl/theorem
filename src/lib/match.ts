@@ -10,7 +10,7 @@ import {
   START,
   TEMPLATE_RD,
   timerMs,
-  unlockedTopics,
+  matchTopics,
   type Rating,
 } from "./game";
 import { admin } from "./supabase";
@@ -96,7 +96,7 @@ async function createMatch(me: { id: string; rating: number }, opponent: { id: s
   ]);
   const liveRating = new Map((must(live) ?? []).map((r) => [r.template_id, r.rating as number]));
   const pool = templates.map((t) => ({ id: t.id, topic: t.topic, rating: liveRating.get(t.id) ?? t.rating }));
-  const topics = unlockedTopics(Math.min(me.rating, other));
+  const topics = matchTopics(me.rating, opponent?.rating ?? null);
 
   const problems: Slot[] = pickProblems(pool, (me.rating + other) / 2, topics, new Set(recent.flat()), Math.random).map((p) => {
     for (;;) {
@@ -127,12 +127,18 @@ async function createMatch(me: { id: string; rating: number }, opponent: { id: s
 /** One queue heartbeat: pairs the player if someone suitable is waiting, or with a bot after 2 minutes. */
 export async function tickQueue(playerId: string): Promise<{ matchId: string } | { waitedMs: number } | null> {
   const db = admin();
-  const matchId = await activeMatchId(playerId);
-  if (matchId) return { matchId };
-
   const now = Date.now();
-  const me = must(await db.from("queue").update({ seen_at: iso(now) }).eq("player_id", playerId).select("*").maybeSingle());
-  if (!me) return null;
+  // only a fresh entry counts: someone who closed the queue page and comes back later hasn't been waiting
+  const me = must(
+    await db.from("queue").update({ seen_at: iso(now) }).eq("player_id", playerId).gte("seen_at", iso(now - QUEUE_STALE_MS)).select("*").maybeSingle(),
+  );
+  if (!me) {
+    // checked after the queue row, not before: the opponent's start_match may have just taken it
+    const matchId = await activeMatchId(playerId);
+    if (matchId) return { matchId };
+    must(await db.from("queue").delete().eq("player_id", playerId));
+    return null;
+  }
 
   const waitedMs = Math.max(0, now - Date.parse(me.joined_at));
   const reach = 100 + 200 * Math.min(1, waitedMs / QUEUE_BOT_MS); // ±100 widening to ±300
