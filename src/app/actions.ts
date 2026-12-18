@@ -104,7 +104,7 @@ export type MatchView = {
       choice: number | null;
       points: number;
       elapsedMs: number;
-      theirs: { correct: boolean | null; points: number } | null; // null: never got to it
+      theirs: { choice: number | null; correct: boolean | null; points: number } | null; // null: never got to it
     }[];
   } | null;
 };
@@ -155,9 +155,9 @@ async function describe({ m, me, them }: { m: MatchData; me: SideRow; them: Side
           points: mine?.points ?? 0,
           elapsedMs: mine?.elapsed_ms ?? 0,
           theirs: bot
-            ? { correct: bot.correct, points: points(bot.correct, bot.elapsedMs, slot.timerMs) }
+            ? { choice: bot.choice ?? null, correct: bot.correct, points: points(bot.correct, bot.elapsedMs, slot.timerMs) }
             : answer
-              ? { correct: answer.correct, points: answer.points }
+              ? { choice: answer.choice, correct: answer.correct, points: answer.points }
               : null,
         };
       }),

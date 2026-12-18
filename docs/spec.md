@@ -68,11 +68,11 @@ skip:     0
 - **Tests:** every template runs over many seeds, checking that the answer is correct, the 6 options are distinct, and the options look alike.
 - **Authoring:** Claude drafts templates; the owner checks the math.
 - **v1 range:** problem ratings from about 800 to 2200.
-- **v1 pool:** about 40 templates.
+- **v1 pool:** about 50 templates.
 
 | Topic | Unlocks at | v1 templates |
 |---|---|---|
-| Algebra | start | 16 |
+| Algebra | start | 26 (players below 1200 only get algebra, so it needs enough for 4 matches without repeats) |
 | Number theory | 1200 | 10 |
 | Combinatorics | 1500 | 9 |
 | Probability | 1800 | 5 |
@@ -134,4 +134,4 @@ Starting tokens, to be tuned on screen:
 1. **A full match against the bot:** sign-in, the 5-problem match screen, scoring, Glicko ratings, about 10 algebra templates.
 2. **Live player-vs-player:** matchmaking queue, Realtime progress, reconnects, forfeits, free cancels.
 3. **Profile and leaderboard.**
-4. **The full template pool:** about 40 templates across 4 topics.
+4. **The full template pool:** about 50 templates across 4 topics.

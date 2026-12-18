@@ -22,7 +22,7 @@ export type SideRow = {
   match_id: string;
   side: number;
   player_id: string | null;
-  bot: { correct: boolean; elapsedMs: number }[] | null;
+  bot: { correct: boolean; elapsedMs: number; choice?: number }[] | null; // choice is missing in the oldest matches
   anonymous: boolean;
   started_at: string;
   active: boolean;
@@ -108,13 +108,18 @@ async function createMatch(me: { id: string; rating: number }, opponent: { id: s
     }
   });
 
+  const bot = simulateBot(other, problems, Math.random).map((b, i) => {
+    const { answerIndex } = buildProblem(problems[i].templateId, problems[i].seed);
+    return { ...b, choice: b.correct ? answerIndex : (answerIndex + 1 + Math.floor(Math.random() * 5)) % 6 };
+  });
+
   return must(
     await db.rpc("start_match", {
       p_me: me.id,
       p_opponent: opponent?.id ?? null,
       p_problems: problems,
       p_bot_rating: opponent ? null : other,
-      p_bot: opponent ? null : simulateBot(other, problems, Math.random),
+      p_bot: opponent ? null : bot,
     }),
   );
 }
