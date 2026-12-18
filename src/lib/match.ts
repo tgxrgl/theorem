@@ -35,7 +35,9 @@ export type MatchData = {
 /** A match seen from one player's side. */
 export type MatchState = { m: MatchData; me: SideRow; them: SideRow };
 
-const QUEUE_BOT_MS = 120_000;
+/** How long the queue looks for a player before giving a bot; the search widens to ±300 over the same time.
+ * Spec §3 says 2 minutes: 1 minute is temporary, for testing. */
+export const QUEUE_BOT_MS = 60_000;
 const QUEUE_STALE_MS = 10_000;
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -94,7 +96,7 @@ async function createMatch(me: { id: string; rating: number }, opponent: { id: s
   );
 }
 
-/** One queue heartbeat: pairs the player if someone suitable is waiting, or with a bot after 2 minutes. */
+/** One queue heartbeat: pairs the player if someone suitable is waiting, or with a bot after QUEUE_BOT_MS. */
 export async function tickQueue(playerId: string): Promise<{ matchId: string } | { waitedMs: number } | null> {
   const db = admin();
   const now = Date.now();

@@ -49,7 +49,7 @@ export function Queue() {
         {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
       </p>
       <p role="status" className="text-muted">
-        {state === "offline" ? "Connection trouble. Still trying…" : "Looking near your rating first, then wider. This takes 2 minutes at most."}
+        {state === "offline" ? "Connection trouble. Still trying…" : "You're in the queue."}
       </p>
       <form action={leaveQueue}>
         <button className="btn-quiet">Cancel</button>
