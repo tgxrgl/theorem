@@ -4,7 +4,7 @@ export const Rating = ({ rating, games }: { rating: number; games: number }) => 
   <>
     {Math.round(rating)}
     {games < PROVISIONAL_GAMES && (
-      <span title="Provisional: still settling" className="text-muted">
+      <span title="Provisional: still settling" className="ml-1 align-top text-[0.6em] font-bold text-muted">
         ?
       </span>
     )}

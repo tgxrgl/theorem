@@ -27,7 +27,7 @@ export function RatingGraph({ ratings }: { ratings: number[] }) {
       <figcaption className="flex justify-between gap-3 text-sm text-muted">
         <span>Rating over the last {ratings.length === 2 ? "game" : `${ratings.length - 1} games`}</span>
         <span className="whitespace-nowrap tabular-nums">
-          <strong className="text-ink">{Math.round(ratings[at])}</strong>{" "}
+          <strong className="text-lg text-ink">{Math.round(ratings[at])}</strong>{" "}
           {back === 0 ? "now" : `${back} ${back === 1 ? "game" : "games"} ago`}
         </span>
       </figcaption>
@@ -54,10 +54,14 @@ export function RatingGraph({ ratings }: { ratings: number[] }) {
           </g>
         ))}
         <line x1={x(at)} x2={x(at)} y1={TOP} y2={H - BOTTOM} className="stroke-sage" />
+        <polygon
+          points={`${x(0)},${H - BOTTOM} ${ratings.map((r, i) => `${x(i)},${y(r)}`).join(" ")} ${x(ratings.length - 1)},${H - BOTTOM}`}
+          className="fill-sage/20"
+        />
         <polyline
           points={ratings.map((r, i) => `${x(i)},${y(r)}`).join(" ")}
           className="fill-none stroke-leaf"
-          strokeWidth={2}
+          strokeWidth={3}
           strokeLinejoin="round"
           strokeLinecap="round"
         />

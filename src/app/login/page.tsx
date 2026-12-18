@@ -18,15 +18,16 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
   const { sent, error } = await searchParams;
   if (sent) {
     return (
-      <p role="status" className="card text-center">
-        Check your email and open the sign-in link in this browser.
-      </p>
+      <section role="status" className="card mx-auto mt-6 max-w-md space-y-2">
+        <h1 className="text-3xl font-extrabold tracking-tight">Check your email</h1>
+        <p className="text-muted">Open the sign-in link in this browser.</p>
+      </section>
     );
   }
   return (
-    <section className="card space-y-4">
-    <form action={signIn} className="space-y-4">
-      <h1 className="text-2xl font-extrabold">Sign in</h1>
+    <section className="card mx-auto mt-6 max-w-md space-y-5">
+    <form action={signIn} className="space-y-5">
+      <h1 className="text-3xl font-extrabold tracking-tight">Sign in</h1>
       <label className="block space-y-2">
         <span className="block text-muted">We&apos;ll email you a sign-in link. No password needed.</span>
         <input name="email" type="email" required autoComplete="email" className="field" placeholder="you@example.com" />
@@ -34,11 +35,11 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
       {typeof error === "string" && errors[error] && (
         <p role="alert" className="font-semibold text-coral-dark">{errors[error]}</p>
       )}
-      <button className="btn">Email me a link</button>
+      <button className="btn w-full">Email me a link</button>
     </form>
     {(await googleEnabled()) && (
       <form action={signInWithGoogle}>
-        <button className="btn-quiet">Continue with Google</button>
+        <button className="btn-quiet w-full border-2 border-sage/60">Continue with Google</button>
       </form>
     )}
     </section>
