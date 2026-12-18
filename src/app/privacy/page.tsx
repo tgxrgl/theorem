@@ -38,22 +38,22 @@ const sections: [string, string[]][] = [
 
 export default function Privacy() {
   return (
-    <article className="card space-y-6">
+    <article className="card max-w-2xl space-y-6 text-lg leading-relaxed">
       <header>
-        <h1 className="text-2xl font-extrabold">Privacy policy</h1>
-        <p className="text-muted">Last updated December 18, 2026</p>
+        <h1 className="text-4xl font-extrabold tracking-tight">Privacy policy</h1>
+        <p className="text-base text-muted">Last updated December 18, 2026</p>
       </header>
       <p>Theorem is a free, open-source hobby project. This page explains what it knows about you and why.</p>
       {sections.map(([title, items]) => (
         <section key={title} className="space-y-2">
-          <h2 className="text-lg font-bold">{title}</h2>
+          <h2 className="text-xl font-extrabold">{title}</h2>
           {items.map((text) => (
             <p key={text}>{text}</p>
           ))}
         </section>
       ))}
       <section className="space-y-2">
-        <h2 className="text-lg font-bold">Contact</h2>
+        <h2 className="text-xl font-extrabold">Contact</h2>
         <p>
           For questions or to delete your account, open an issue on{" "}
           <a href="https://github.com/tgxrgl/theorem/issues" className="font-semibold text-leaf-dark underline">

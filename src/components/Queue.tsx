@@ -35,19 +35,23 @@ export function Queue() {
 
   if (state === "gone") {
     return (
-      <form action={joinQueue} className="card space-y-4 text-center">
-        <p>You&apos;re not in the queue.</p>
+      <form action={joinQueue} className="card mx-auto mt-6 max-w-md space-y-5">
+        <p className="text-lg">You&apos;re not in the queue.</p>
         <button className="btn">Play ranked</button>
       </form>
     );
   }
   const s = Math.floor(waitedMs / 1000);
   return (
-    <section className="card space-y-4 text-center">
-      <h1 className="text-2xl font-extrabold">Finding an opponent…</h1>
-      <p className="text-3xl font-extrabold tabular-nums">
-        {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
-      </p>
+    <section className="card mx-auto mt-6 max-w-md space-y-6 text-center">
+      <h1 className="text-3xl font-extrabold tracking-tight">Finding an opponent…</h1>
+      <div className="relative mx-auto grid size-40 place-items-center">
+        <span aria-hidden="true" className="absolute inset-0 rounded-full border-4 border-sage/40" />
+        <span aria-hidden="true" className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-leaf [animation-duration:2.4s]" />
+        <p className="text-5xl font-extrabold tabular-nums">
+          {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+        </p>
+      </div>
       <p role="status" className="text-muted">
         {state === "offline" ? "Connection trouble. Still trying…" : "You're in the queue."}
       </p>

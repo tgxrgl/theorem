@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { getMatch, joinQueue, leaveMatch, submitAnswer } from "@/app/actions";
+import { Lane } from "@/components/Track";
 import type { MatchView } from "@/lib/view";
 
 const Html = ({ html, className }: { html: string; className?: string }) => (
@@ -27,14 +28,14 @@ export function Match({ id, initial }: { id: string; initial: MatchView }) {
   if (view.result) return <Result result={view.result} opponent={view.opponent.name} />;
   if (!view.problem) {
     return (
-      <div className="space-y-4">
+      <div className="max-w-2xl space-y-4">
         <Opponent view={view} />
         <Notice text="You're done! Waiting for your opponent to finish. You can leave; the result will be waiting for you." />
       </div>
     );
   }
   return (
-    <div className="space-y-4">
+    <div className="max-w-2xl space-y-4">
       <Opponent view={view} />
       <Question key={view.problem.idx} id={id} view={view} problem={view.problem} apply={apply} />
     </div>
@@ -44,7 +45,7 @@ export function Match({ id, initial }: { id: string; initial: MatchView }) {
 function Notice({ text }: { text: string }) {
   return (
     <div className="card space-y-4 text-center" role="status">
-      <p>{text}</p>
+      <p className="text-lg">{text}</p>
       <Link href="/" className="btn-quiet">
         Home
       </Link>
@@ -63,34 +64,25 @@ function Opponent({ view }: { view: MatchView }) {
     localStorage.setItem("hideOpponent", hidden ? "0" : "1");
     window.dispatchEvent(new Event("storage"));
   };
+  const name = `${view.opponent.name}${view.opponent.rating !== null ? ` (${Math.round(view.opponent.rating)})` : ""}`;
+  const mine = view.problem ? view.problem.idx : view.total;
   return (
-    <div className="flex items-center justify-between gap-4 text-sm text-muted">
+    <div className="space-y-2 px-1">
+      <Lane label="You" progress={mine} total={view.total} you>
+        {mine < view.total ? `on ${mine + 1}/${view.total}` : "finished"}
+      </Lane>
       {hidden ? (
-        <span>Opponent progress hidden</span>
+        <p className="text-sm text-muted">Opponent progress hidden</p>
       ) : (
-        <div className="flex flex-1 items-center gap-3">
-          <span className="max-w-40 truncate">
-            {view.opponent.name}
-            {view.opponent.rating !== null && ` (${Math.round(view.opponent.rating)})`}
-          </span>
-          <div
-            role="progressbar"
-            aria-label="Opponent progress"
-            aria-valuemin={0}
-            aria-valuemax={view.total}
-            aria-valuenow={view.opponent.progress}
-            className="h-2 flex-1 overflow-hidden rounded-full bg-sage/30"
-          >
-            <div className="h-full bg-leaf" style={{ width: `${(view.opponent.progress / view.total) * 100}%` }} />
-          </div>
-          <span>
-            {view.opponent.progress < view.total ? `on ${view.opponent.progress + 1}/${view.total}` : "finished"}
-          </span>
-        </div>
+        <Lane label={name} progress={view.opponent.progress} total={view.total} bar={{ label: "Opponent progress" }}>
+          {view.opponent.progress < view.total ? `on ${view.opponent.progress + 1}/${view.total}` : "finished"}
+        </Lane>
       )}
-      <button type="button" onClick={toggle} className="btn-quiet px-3 py-1 text-sm">
-        {hidden ? "Show" : "Hide"}
-      </button>
+      <div className="flex justify-end">
+        <button type="button" onClick={toggle} className="btn-quiet px-3 py-1 text-sm">
+          {hidden ? "Show opponent" : "Hide opponent"}
+        </button>
+      </div>
     </div>
   );
 }
@@ -138,6 +130,30 @@ function Question({
     return () => document.removeEventListener("visibilitychange", onChange);
   }, []);
 
+  // number keys pick an option and Enter submits, so nobody has to reach for the mouse mid-race
+  const n = problem.options.length;
+  const canAnswer = !busy && !timedOut;
+  useEffect(() => {
+    if (!canAnswer) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = Number(e.key);
+      if (Number.isInteger(k) && k >= 1 && k <= n) setChoice(k - 1);
+      else if (e.key === "Enter" && choice !== null && (document.activeElement === document.body || document.activeElement === null)) {
+        startTransition(async () => {
+          setFailed(false);
+          try {
+            apply(await submitAnswer(id, problem.idx, choice, away.current.total));
+          } catch {
+            setFailed(true);
+          }
+        });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canAnswer, n, choice, id, problem.idx, apply]);
+
   const send = (c: number | null) =>
     startTransition(async () => {
       setFailed(false);
@@ -151,18 +167,21 @@ function Question({
   const seconds = Math.ceil(left / 1000);
   return (
     <section className="card space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-bold text-muted">
+      <div className="flex items-end justify-between gap-4">
+        <h1 className="text-lg font-bold text-muted">
           Problem {problem.idx + 1} of {view.total}
         </h1>
-        <span role="timer" className={`text-2xl font-extrabold tabular-nums ${seconds <= 10 ? "text-coral-dark" : ""}`}>
+        <span
+          role="timer"
+          className={`text-5xl font-extrabold leading-none tabular-nums sm:text-6xl ${seconds <= 10 ? "text-coral-dark" : ""}`}
+        >
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-sage/30">
-        <div className="h-full bg-coral transition-[width] duration-200" style={{ width: `${(left / problem.timerMs) * 100}%` }} />
+      <div className="h-2 overflow-hidden rounded-full bg-sage/30">
+        <div className="h-full rounded-full bg-coral transition-[width] duration-200" style={{ width: `${(left / problem.timerMs) * 100}%` }} />
       </div>
-      <p className="text-lg leading-relaxed">
+      <p className="py-2 text-xl leading-relaxed sm:text-2xl">
         <Html html={problem.html} />
       </p>
       <fieldset className="grid grid-cols-2 gap-3 sm:grid-cols-3" disabled={busy || timedOut}>
@@ -173,10 +192,13 @@ function Question({
             type="button"
             aria-pressed={choice === i}
             onClick={() => setChoice(i)}
-            className={`min-h-16 rounded-2xl border-2 px-3 py-4 text-lg transition ${
-              choice === i ? "border-leaf bg-sage/30" : "border-sage/50 hover:border-leaf"
+            className={`relative min-h-20 rounded-2xl border-2 px-3 py-5 text-xl transition ${
+              choice === i ? "border-leaf bg-sage/30 ring-4 ring-leaf/15" : "border-sage/50 bg-white hover:border-leaf hover:bg-sage/10"
             }`}
           >
+            <span aria-hidden="true" className="absolute left-3 top-2 hidden text-xs font-bold text-muted sm:block">
+              {i + 1}
+            </span>
             <Html html={o} />
           </button>
         ))}
@@ -187,7 +209,7 @@ function Question({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn" disabled={choice === null || busy || timedOut} onClick={() => send(choice)}>
+        <button type="button" className="btn-submit" disabled={choice === null || busy || timedOut} onClick={() => send(choice)}>
           Submit
         </button>
         <button type="button" className="btn-quiet" disabled={busy || timedOut} onClick={() => send(null)}>
@@ -210,52 +232,72 @@ function Question({
 
 function Result({ result: r, opponent }: { result: NonNullable<MatchView["result"]>; opponent: string }) {
   const delta = Math.round(r.ratingAfter) - Math.round(r.ratingBefore);
+  const verdict = (c: number | null, right: boolean | null) => (c === null || right === null ? "skipped" : right ? "right" : "wrong");
   return (
-    <div className="space-y-4">
-      <section className="card space-y-3 text-center">
-        <h1 className="text-3xl font-extrabold">{r.outcome === 1 ? "You won" : r.outcome === 0 ? "You lost" : "Draw"}</h1>
+    <div className="max-w-2xl space-y-6">
+      <section className="card space-y-6">
+        <h1 className="text-5xl font-extrabold leading-none tracking-tight sm:text-6xl">
+          {r.outcome === 1 ? "You won" : r.outcome === 0 ? "You lost" : "Draw"}
+        </h1>
         {r.youLeft && <p className="text-muted">You left the match, so it counts as a loss.</p>}
         {r.theyLeft && <p className="text-muted">Your opponent left the match.</p>}
-        <p className="text-xl tabular-nums">
-          {r.yourScore.toFixed(2)} – {r.theirScore.toFixed(2)}
-        </p>
-        <p>
-          Rating {Math.round(r.ratingAfter)} <strong className={delta < 0 ? "text-coral-dark" : "text-leaf"}>({delta >= 0 ? "+" : ""}{delta})</strong>
-        </p>
+        <div className="flex flex-wrap gap-x-12 gap-y-4 border-y border-sage/40 py-5">
+          <div>
+            <p className="text-sm font-semibold text-muted">Score</p>
+            <p className="whitespace-nowrap text-3xl font-extrabold tabular-nums">
+              {r.yourScore.toFixed(2)} <span className="text-muted">–</span> {r.theirScore.toFixed(2)}
+            </p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-muted">Rating</p>
+            <p className="text-3xl font-extrabold tabular-nums">
+              {Math.round(r.ratingAfter)}{" "}
+              <span className={`text-xl ${delta < 0 ? "text-coral-dark" : "text-leaf"}`}>
+                ({delta >= 0 ? "+" : "−"}{Math.abs(delta)})
+              </span>
+            </p>
+          </div>
+        </div>
         <p className="text-muted">
           {r.vsBot ? "Your opponent was a bot, so this match moved your rating half as much." : `You played ${opponent}.`}
         </p>
         <form action={joinQueue}>
-          <button className="btn">Play again</button>
+          <button className="btn px-8">Play again</button>
         </form>
       </section>
-      {r.rows.map((row, i) => (
-        <section key={i} className="card space-y-3">
-          <p className="leading-relaxed">
-            <span className="font-bold text-muted">{i + 1}. </span>
-            <Html html={row.html} />
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {row.options.map((o, j) => (
-              <li
-                key={j}
-                className={`rounded-xl border-2 px-3 py-1 ${
-                  j === row.answerIndex ? "border-leaf bg-sage/30" : j === row.choice ? "border-coral" : "border-sage/30"
-                }`}
-              >
-                <Html html={o} />
-                {j === row.answerIndex && <span className="sr-only"> (correct answer)</span>}
-                {j === row.choice && <span className="sr-only"> (your answer)</span>}
-                {j === row.theirs?.choice && <span className="ml-2 text-xs font-bold text-muted">{opponent}</span>}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-muted tabular-nums">
-            You: {row.choice === null ? "skipped" : row.choice === row.answerIndex ? "right" : "wrong"}, {(row.elapsedMs / 1000).toFixed(1)}s, {row.points.toFixed(2)} pts ·
-            {opponent}: {row.theirs ? `${row.theirs.correct === null ? "skipped" : row.theirs.correct ? "right" : "wrong"}, ${row.theirs.points.toFixed(2)} pts` : "didn't get to it"}
-          </p>
-        </section>
-      ))}
+      <section className="card divide-y divide-sage/40 !p-0">
+        <h2 className="sr-only">Every problem</h2>
+        {r.rows.map((row, i) => (
+          <div key={i} className="space-y-3 p-6 sm:px-8">
+            <p className="flex gap-3 text-lg leading-relaxed">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-leaf text-sm font-extrabold text-white">
+                <span aria-hidden="true">{"ABCDE"[i] ?? i + 1}</span>
+                <span className="sr-only">Problem {i + 1}</span>
+              </span>
+              <Html html={row.html} />
+            </p>
+            <ul className="flex flex-wrap gap-2">
+              {row.options.map((o, j) => (
+                <li
+                  key={j}
+                  className={`rounded-xl border-2 px-3 py-1 ${
+                    j === row.answerIndex ? "border-leaf bg-sage/30" : j === row.choice ? "border-coral" : "border-sage/30"
+                  }`}
+                >
+                  <Html html={o} />
+                  {j === row.answerIndex && <span className="sr-only"> (correct answer)</span>}
+                  {j === row.choice && <span className="sr-only"> (your answer)</span>}
+                  {j === row.theirs?.choice && <span className="ml-2 text-xs font-bold text-muted">{opponent}</span>}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted tabular-nums">
+              You: {verdict(row.choice, row.choice === null ? null : row.choice === row.answerIndex)}, {(row.elapsedMs / 1000).toFixed(1)}s, {row.points.toFixed(2)} pts ·
+              {" "}{opponent}: {row.theirs ? `${row.theirs.correct === null ? "skipped" : row.theirs.correct ? "right" : "wrong"}, ${row.theirs.points.toFixed(2)} pts` : "didn't get to it"}
+            </p>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

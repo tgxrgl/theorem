@@ -14,22 +14,67 @@
   --font-sans: var(--font-nunito);
 }
 
+/* The page is graph paper: a faint grid that fades out toward the bottom. */
 body {
-  background: var(--color-bg);
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--color-sage) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-sage) 22%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center top;
   color: var(--color-ink);
+  font-feature-settings: "tnum" 0;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-sage) 55%, transparent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-leaf);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
 }
 
 @layer components {
+  /* A sheet of paper laid on the grid. The shadow is tinted leaf green, not grey. */
   .card {
-    @apply rounded-3xl border border-sage/40 bg-card p-6 shadow-sm;
+    @apply rounded-[1.75rem] border border-sage/50 bg-card p-6 sm:p-8;
+    box-shadow:
+      0 1px 0 color-mix(in srgb, var(--color-sage) 60%, transparent),
+      0 18px 36px -24px color-mix(in srgb, var(--color-leaf) 45%, transparent);
   }
   .btn {
-    @apply inline-flex items-center justify-center rounded-full bg-leaf px-6 py-3 font-bold text-white transition hover:bg-leaf-dark disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-full bg-leaf px-6 py-3 font-bold text-white transition hover:bg-leaf-dark active:translate-y-0.5 disabled:opacity-50;
+    box-shadow: 0 3px 0 var(--color-leaf-dark);
+  }
+  .btn:active:not(:disabled) {
+    box-shadow: 0 1px 0 var(--color-leaf-dark);
+  }
+  /* Submit moments only (spec §8). Ink on coral passes AA; white would not. */
+  .btn-submit {
+    @apply inline-flex items-center justify-center rounded-full bg-coral px-8 py-3 font-extrabold text-ink transition hover:brightness-95 active:translate-y-0.5 disabled:opacity-50;
+    box-shadow: 0 3px 0 color-mix(in srgb, var(--color-coral-dark) 80%, transparent);
+  }
+  .btn-submit:active:not(:disabled) {
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--color-coral-dark) 80%, transparent);
   }
   .btn-quiet {
     @apply inline-flex items-center justify-center rounded-full px-4 py-2 font-semibold text-leaf-dark transition hover:bg-sage/25;
   }
   .field {
-    @apply w-full rounded-2xl border border-sage bg-white px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-leaf;
+    @apply w-full rounded-2xl border-2 border-sage/70 bg-white px-4 py-3 text-lg outline-none transition focus-visible:border-leaf focus-visible:ring-4 focus-visible:ring-leaf/20;
+  }
+  .th {
+    @apply py-2 text-sm font-semibold text-muted;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
